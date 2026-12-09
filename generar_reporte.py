@@ -305,7 +305,10 @@ HTML_TEMPLATE = r"""<!doctype html>
     .eyebrow { color: #64748B; font-size: 12px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
     h1 { margin: 5px 0 4px; font-size: clamp(25px, 3vw, 36px); line-height: 1.18; letter-spacing: -.035em; }
     .subtitle { margin: 0; color: var(--muted); }
-    .updated { color: var(--muted); font-size: 12px; white-space: nowrap; padding-top: 6px; }
+    .header-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
+    .updated { color: var(--muted); font-size: 12px; white-space: nowrap; }
+    .print-button { display: inline-flex; align-items: center; gap: 8px; padding: 10px 15px; border: 0; border-radius: 10px; background: #1E293B; color: #fff; cursor: pointer; font-size: 13px; font-weight: 700; }
+    .print-button:hover { background: #334155; }
     .panel, .kpi, .chart-card, .table-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); }
     .filters { display: grid; grid-template-columns: minmax(230px, .75fr) 2fr auto; gap: 20px; align-items: end; padding: 18px 20px; margin-bottom: 20px; }
     .filter-label { display: block; margin-bottom: 8px; color: #475569; font-size: 12px; font-weight: 700; }
@@ -347,6 +350,36 @@ HTML_TEMPLATE = r"""<!doctype html>
     .status.loss { color: #BE123C; background: #FFF1F2; }
     .empty { padding: 28px 12px; color: var(--muted); text-align: center; }
     .footnote { margin: 14px 2px 0; color: #94A3B8; font-size: 11px; }
+    .executive-summary { margin: 0 0 20px; padding: 17px 20px; border: 1px solid #DCE7F5; border-left: 4px solid var(--blue); border-radius: 12px; background: #fff; }
+    .executive-summary h2 { margin-bottom: 5px; font-size: 14px; }
+    .executive-summary p { margin: 0; color: #475569; }
+    .executive-summary .summary-context { margin-top: 7px; color: #64748B; font-size: 11px; }
+    @page { size: A4 portrait; margin: 14mm; }
+    @media print {
+      body { background: #fff; color: #1E293B; font-size: 10pt; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      .page { width: 100%; padding: 0; }
+      .header-actions, .filters, .charts { display: none !important; }
+      .topline { margin-bottom: 14px; }
+      h1 { font-size: 22pt; }
+      .subtitle { font-size: 10pt; }
+      .kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; margin-bottom: 12px; }
+      .kpi { min-height: 0; padding: 10px; border-radius: 8px; box-shadow: none; break-inside: avoid; }
+      .kpi-label { font-size: 8pt; }
+      .kpi-value { margin: 8px 0 4px; font-size: 12pt; }
+      .kpi-note { padding: 2px 5px; font-size: 7pt; }
+      .executive-summary { margin-bottom: 12px; padding: 12px 14px; break-inside: avoid; }
+      .table-card { padding: 12px; border-radius: 8px; box-shadow: none; break-inside: avoid; }
+      .card-heading { margin-bottom: 8px; }
+      h2 { font-size: 12pt; }
+      .card-description { font-size: 8pt; }
+      .table-scroll { overflow: visible; }
+      table { width: 100%; min-width: 0; }
+      th { padding: 7px 5px; font-size: 7pt; white-space: normal; }
+      td { padding: 8px 5px; font-size: 8pt; white-space: normal; }
+      .unit-cell { gap: 5px; }
+      .status { padding: 3px 6px; font-size: 7pt; }
+      .footnote { margin-top: 8px; font-size: 7pt; }
+    }
     @media (max-width: 1050px) {
       .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .filters { grid-template-columns: 1fr 2fr; }
@@ -355,7 +388,7 @@ HTML_TEMPLATE = r"""<!doctype html>
     @media (max-width: 700px) {
       .page { width: min(100% - 24px, 600px); padding-top: 23px; }
       .topline { display: block; }
-      .updated { margin-top: 10px; }
+      .header-actions { align-items: flex-start; margin-top: 10px; }
       .filters { grid-template-columns: 1fr; gap: 15px; padding: 15px; }
       .reset-wrap { grid-column: auto; }
       .reset { width: 100%; }
@@ -381,7 +414,12 @@ HTML_TEMPLATE = r"""<!doctype html>
         <h1>Reporte de resultados Inversora Macroandes</h1>
         <p class="subtitle">Rentabilidad, asignación de sede y capital operativo por unidad de negocio.</p>
       </div>
-      <div class="updated">Datos generados: <span id="generated-at"></span></div>
+      <div class="header-actions">
+        <div class="updated">Datos generados: <span id="generated-at"></span></div>
+        <button type="button" class="print-button" id="print-report" aria-label="Imprimir reporte o guardarlo como PDF">
+          <span aria-hidden="true">▣</span> Imprimir / Guardar PDF
+        </button>
+      </div>
     </header>
 
     <section class="panel filters" aria-label="Filtros del dashboard">
@@ -436,6 +474,12 @@ HTML_TEMPLATE = r"""<!doctype html>
         <div class="kpi-value" id="kpi-capital">$0.00</div>
         <span class="kpi-note">CxC + inventario</span>
       </article>
+    </section>
+
+    <section class="executive-summary" aria-labelledby="summary-heading">
+      <h2 id="summary-heading">Resumen ejecutivo</h2>
+      <p id="executive-summary-text" aria-live="polite"></p>
+      <p class="summary-context" id="summary-context"></p>
     </section>
 
     <section class="charts" aria-label="Análisis visual">
@@ -567,6 +611,34 @@ HTML_TEMPLATE = r"""<!doctype html>
       marginBadge.textContent = `Margen neto: ${percent.format(margin)}%`;
       marginBadge.className = `kpi-note ${totals.netProfit < 0 ? "negative" : "positive"}`;
       document.getElementById("kpi-net").style.color = totals.netProfit < 0 ? "#BE123C" : "#1E293B";
+      renderExecutiveSummary(months, totals, margin);
+    }
+
+    function renderExecutiveSummary(months, totals, margin) {
+      const period = document.getElementById("period-filter").selectedOptions[0].textContent;
+      const scope = selectedUnit === "all" ? "el conjunto de unidades" : DATA.units[selectedUnit];
+      const monthNames = months.map(month => month.name).join(", ");
+      document.getElementById("summary-context").textContent =
+        `Periodo: ${period} · Unidad: ${selectedUnit === "all" ? "Todas las unidades" : DATA.units[selectedUnit]} · Meses incluidos: ${monthNames || "sin actividad"}`;
+      let summary;
+      if (!months.length || totals.revenue === 0) {
+        summary = `No hay ingresos registrados para ${scope} en ${period.toLowerCase()}.`;
+      } else {
+        const status = totals.netProfit >= 0 ? "rentable" : "en déficit";
+        summary = `En ${period.toLowerCase()}, ${scope} generó ${money.format(totals.revenue)} en ingresos y ${money.format(totals.netProfit)} de utilidad neta real, con un margen neto de ${percent.format(margin)}%.`;
+        if (selectedUnit === "all") {
+          const ranking = UNIT_ORDER
+            .map(key => ({ key, totals: monthUnitTotals(months, key) }))
+            .sort((left, right) => right.totals.netProfit - left.totals.netProfit);
+          if (ranking.length) {
+            const leader = ranking[0];
+            summary += ` ${DATA.units[leader.key]} presenta la mayor utilidad neta (${money.format(leader.totals.netProfit)}).`;
+          }
+        } else {
+          summary += ` La unidad se encuentra ${status} después de aplicar su prorrateo de gasto de sede.`;
+        }
+      }
+      document.getElementById("executive-summary-text").textContent = summary;
     }
 
     function renderTable(months) {
@@ -704,6 +776,7 @@ HTML_TEMPLATE = r"""<!doctype html>
     }
 
     document.getElementById("period-filter").addEventListener("change", render);
+    document.getElementById("print-report").addEventListener("click", () => window.print());
     document.getElementById("unit-filters").addEventListener("click", event => {
       const button = event.target.closest("button[data-unit]");
       if (!button) return;
