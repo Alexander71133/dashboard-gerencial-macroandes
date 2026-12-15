@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import math
 import re
@@ -16,6 +17,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent
 INPUT_FILE = ROOT / "Informe_Consolidado_Gerencial_Macroandes_2026.xlsx"
 OUTPUT_FILE = ROOT / "docs" / "index.html"
+LOGO_FILE = ROOT / "Logo Macroandes.png"
 
 MONTHS = [
     "Enero",
@@ -281,20 +283,18 @@ HTML_TEMPLATE = r"""<!doctype html>
   <style>
     :root {
       color-scheme: light;
-      --background: #F8FAFC;
+      --background: #F4F6F7;
       --card: #FFFFFF;
-      --border: #E2E8F0;
-      --ink: #1E293B;
-      --muted: #64748B;
-      --blue: #6488EA;
-      --blue-soft: #A3BFFA;
-      --green: #68D391;
-      --green-soft: #9AE6B4;
-      --amber: #F6AD55;
-      --amber-soft: #FBD38D;
-      --coral: #FC8181;
-      --coral-soft: #FEB2B2;
-      --shadow: 0 8px 24px rgba(30, 41, 59, .055);
+      --border: #D8E0E5;
+      --ink: #183B4E;
+      --muted: #627B86;
+      --petroleo: #2E5B66;
+      --teal: #2A9D8F;
+      --mostaza: #E9C46A;
+      --coral: #E76F51;
+      --pizarra: #6D6875;
+      --arena: #F3E9D2;
+      --shadow: 0 8px 24px rgba(24, 59, 78, .10);
     }
     * { box-sizing: border-box; }
     body {
@@ -305,26 +305,28 @@ HTML_TEMPLATE = r"""<!doctype html>
     }
     .page { width: min(1440px, calc(100% - 40px)); margin: 0 auto; padding: 34px 0 48px; }
     .topline { display: flex; justify-content: space-between; gap: 20px; align-items: flex-start; margin-bottom: 24px; }
-    .eyebrow { color: #64748B; font-size: 12px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+    .brand { display: flex; align-items: center; gap: 16px; }
+    .brand-logo { width: 88px; height: 88px; object-fit: contain; }
+    .eyebrow { color: var(--muted); font-size: 12px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
     h1 { margin: 5px 0 4px; font-size: clamp(25px, 3vw, 36px); line-height: 1.18; letter-spacing: -.035em; }
     .subtitle { margin: 0; color: var(--muted); }
     .header-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
     .updated { color: var(--muted); font-size: 12px; white-space: nowrap; }
-    .print-button { display: inline-flex; align-items: center; gap: 8px; padding: 10px 15px; border: 0; border-radius: 10px; background: #1E293B; color: #fff; cursor: pointer; font-size: 13px; font-weight: 700; }
-    .print-button:hover { background: #334155; }
+    .print-button { display: inline-flex; align-items: center; gap: 8px; padding: 10px 15px; border: 0; border-radius: 10px; background: var(--petroleo); color: #fff; cursor: pointer; font-size: 13px; font-weight: 700; }
+    .print-button:hover { background: #214650; }
     .panel, .kpi, .chart-card, .table-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); }
     .filters { display: grid; grid-template-columns: minmax(230px, .75fr) 2fr auto; gap: 20px; align-items: end; padding: 18px 20px; margin-bottom: 20px; }
-    .filter-label { display: block; margin-bottom: 8px; color: #475569; font-size: 12px; font-weight: 700; }
+    .filter-label { display: block; margin-bottom: 8px; color: var(--ink); font-size: 12px; font-weight: 700; }
     select, button { font: inherit; }
     select { width: 100%; min-height: 42px; padding: 8px 36px 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: #fff; color: var(--ink); }
     .pills { display: flex; flex-wrap: wrap; gap: 8px; }
-    .pill { min-height: 38px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 999px; background: #fff; color: #475569; cursor: pointer; font-size: 13px; font-weight: 650; transition: .15s ease; }
-    .pill:hover { border-color: #94A3B8; }
-    .pill.active { color: #1E3A8A; background: #DCE7FF; border-color: #A3BFFA; }
-    .reset { min-height: 40px; padding: 8px 13px; color: #475569; background: #fff; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; font-size: 13px; font-weight: 700; white-space: nowrap; }
-    .reset:hover { background: #F1F5F9; }
+    .pill { min-height: 38px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 999px; background: #fff; color: var(--ink); cursor: pointer; font-size: 13px; font-weight: 650; transition: .15s ease; }
+    .pill:hover { border-color: var(--mostaza); }
+    .pill.active { color: #183B4E; background: #DDEBF0; border-color: var(--petroleo); }
+    .reset { min-height: 40px; padding: 8px 13px; color: var(--ink); background: #fff; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; font-size: 13px; font-weight: 700; white-space: nowrap; }
+    .reset:hover { background: var(--arena); }
     .month-menu { position: relative; margin-top: 8px; }
-    .month-menu summary { display: flex; align-items: center; justify-content: space-between; min-height: 42px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: #fff; color: #475569; cursor: pointer; font-size: 12px; font-weight: 700; list-style: none; }
+    .month-menu summary { display: flex; align-items: center; justify-content: space-between; min-height: 42px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: #fff; color: var(--ink); cursor: pointer; font-size: 12px; font-weight: 700; list-style: none; }
     .month-menu summary::-webkit-details-marker { display: none; }
     .month-menu summary::after { content: "▾"; font-size: 13px; }
     .month-menu[open] summary::after { content: "▴"; }
@@ -332,19 +334,19 @@ HTML_TEMPLATE = r"""<!doctype html>
     .month-filter-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
     .month-filter-header .filter-label { margin-bottom: 0; }
     .month-actions { display: flex; gap: 6px; }
-    .month-all { padding: 5px 10px; border: 1px solid var(--border); border-radius: 8px; background: #fff; color: #475569; cursor: pointer; font-size: 12px; font-weight: 700; }
-    .month-all:hover { background: #F1F5F9; }
+    .month-all { padding: 5px 10px; border: 1px solid var(--border); border-radius: 8px; background: #fff; color: var(--ink); cursor: pointer; font-size: 12px; font-weight: 700; }
+    .month-all:hover { background: var(--arena); }
     .month-options { display: flex; flex-wrap: wrap; gap: 8px; }
-    .month-option { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 7px 11px; border: 1px solid var(--border); border-radius: 999px; background: #fff; color: #475569; cursor: pointer; font-size: 12px; font-weight: 650; }
-    .month-option:has(input:checked) { color: #1E3A8A; background: #DCE7FF; border-color: #A3BFFA; }
+    .month-option { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 7px 11px; border: 1px solid var(--border); border-radius: 999px; background: #fff; color: var(--ink); cursor: pointer; font-size: 12px; font-weight: 650; }
+    .month-option:has(input:checked) { color: #183B4E; background: #DDEBF0; border-color: var(--petroleo); }
     .month-option input { width: 14px; height: 14px; margin: 0; accent-color: var(--ink); }
     .kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
-    .kpi { min-height: 138px; padding: 17px 18px; border-top: 3px solid var(--accent, var(--blue)); }
+    .kpi { min-height: 138px; padding: 17px 18px; border: 1px solid var(--accent, var(--petroleo)); border-top-width: 4px; }
     .kpi-label { color: var(--muted); font-size: 12px; font-weight: 700; }
     .kpi-value { margin: 12px 0 7px; font-size: clamp(19px, 2vw, 26px); line-height: 1.1; font-weight: 780; letter-spacing: -.035em; overflow-wrap: anywhere; }
-    .kpi-note { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; background: #F1F5F9; color: #475569; font-size: 11px; font-weight: 700; }
-    .kpi-note.positive { background: #F0FDF4; color: #15803D; }
-    .kpi-note.negative { background: #FFF1F2; color: #BE123C; }
+    .kpi-note { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; background: var(--arena); color: var(--ink); font-size: 11px; font-weight: 700; }
+    .kpi-note.positive { background: #DDF3EE; color: #17685E; }
+    .kpi-note.negative { background: #FBE2DC; color: #A23F28; }
     .charts { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(290px, .85fr); gap: 16px; margin-bottom: 16px; }
     .chart-card { min-width: 0; padding: 18px 20px; }
     .chart-card.wide { grid-column: 1 / -1; }
@@ -356,25 +358,25 @@ HTML_TEMPLATE = r"""<!doctype html>
     .table-card { padding: 18px 20px; }
     .table-scroll { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; min-width: 800px; }
-    th { padding: 11px 12px; color: var(--muted); background: #F8FAFC; text-align: left; font-size: 11px; letter-spacing: .035em; text-transform: uppercase; white-space: nowrap; }
-    td { padding: 13px 12px; border-bottom: 1px solid #EEF2F7; font-size: 13px; white-space: nowrap; }
+    th { padding: 11px 12px; color: var(--muted); background: #EEF3F5; text-align: left; font-size: 11px; letter-spacing: .035em; text-transform: uppercase; white-space: nowrap; }
+    td { padding: 13px 12px; border-bottom: 1px solid #E1E8EC; font-size: 13px; white-space: nowrap; }
     tbody tr:last-child td { border-bottom: 0; }
     th.numeric, td.numeric { text-align: right; font-variant-numeric: tabular-nums; }
     .unit-cell { display: flex; align-items: center; gap: 9px; font-weight: 700; }
     .dot { width: 9px; height: 9px; flex: 0 0 9px; border-radius: 50%; background: var(--dot); }
     .status { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 750; }
     .status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-    .status.profit { color: #15803D; background: #F0FDF4; }
-    .status.loss { color: #BE123C; background: #FFF1F2; }
+    .status.profit { color: #17685E; background: #DDF3EE; }
+    .status.loss { color: #A23F28; background: #FBE2DC; }
     .empty { padding: 28px 12px; color: var(--muted); text-align: center; }
-    .footnote { margin: 14px 2px 0; color: #94A3B8; font-size: 11px; }
-    .executive-summary { margin: 0 0 20px; padding: 17px 20px; border: 1px solid #DCE7F5; border-left: 4px solid var(--blue); border-radius: 12px; background: #fff; }
+    .footnote { margin: 14px 2px 0; color: var(--muted); font-size: 11px; }
+    .executive-summary { margin: 0 0 20px; padding: 17px 20px; border: 1px solid #BFD3DA; border-left: 4px solid var(--teal); border-radius: 12px; background: #fff; }
     .executive-summary h2 { margin-bottom: 5px; font-size: 14px; }
-    .executive-summary p { margin: 0; color: #475569; }
-    .executive-summary .summary-context { margin-top: 7px; color: #64748B; font-size: 11px; }
+    .executive-summary p { margin: 0; color: var(--ink); }
+    .executive-summary .summary-context { margin-top: 7px; color: var(--muted); font-size: 11px; }
     @page { size: A4 portrait; margin: 14mm; }
     @media print {
-      body { background: #fff; color: #1E293B; font-size: 10pt; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      body { background: #fff; color: var(--ink); font-size: 10pt; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
       .page { width: 100%; padding: 0; }
       .header-actions, .filters, .charts { display: none !important; }
       .topline { margin-bottom: 14px; }
@@ -427,10 +429,13 @@ HTML_TEMPLATE = r"""<!doctype html>
 <body>
   <main class="page">
     <header class="topline">
-      <div>
-        <div class="eyebrow">Panel ejecutivo · 2026</div>
-        <h1>Reporte de resultados Inversora Macroandes</h1>
-        <p class="subtitle">Rentabilidad, asignación de sede y capital operativo por unidad de negocio.</p>
+      <div class="brand">
+        <img class="brand-logo" src="__LOGO_DATA_URI__" alt="Logo de Inversora Macroandes">
+        <div>
+          <div class="eyebrow">Panel ejecutivo · 2026</div>
+          <h1>Reporte de resultados Inversora Macroandes</h1>
+          <p class="subtitle">Rentabilidad, asignación de sede y capital operativo por unidad de negocio.</p>
+        </div>
       </div>
       <div class="header-actions">
         <div class="updated">Datos generados: <span id="generated-at"></span></div>
@@ -472,32 +477,32 @@ HTML_TEMPLATE = r"""<!doctype html>
     </section>
 
     <section class="kpis" aria-label="Indicadores clave">
-      <article class="kpi" style="--accent: var(--blue)">
+      <article class="kpi" style="--accent: var(--petroleo)">
         <div class="kpi-label">Ingresos Totales</div>
         <div class="kpi-value" id="kpi-revenue">$0.00</div>
         <span class="kpi-note" id="kpi-revenue-note">Periodo seleccionado</span>
       </article>
-      <article class="kpi" style="--accent: var(--coral-soft)">
+      <article class="kpi" style="--accent: var(--coral)">
         <div class="kpi-label">Costos y Gastos</div>
         <div class="kpi-value" id="kpi-costs">$0.00</div>
         <span class="kpi-note">Ingresos − utilidad operativa</span>
       </article>
-      <article class="kpi" style="--accent: var(--amber)">
+      <article class="kpi" style="--accent: var(--mostaza)">
         <div class="kpi-label">Utilidad Operativa</div>
         <div class="kpi-value" id="kpi-operating">$0.00</div>
         <span class="kpi-note" id="kpi-operating-note">Antes de gasto de sede</span>
       </article>
-      <article class="kpi" style="--accent: var(--coral)">
+      <article class="kpi" style="--accent: var(--pizarra)">
         <div class="kpi-label">Gasto Sede Aplicado</div>
         <div class="kpi-value" id="kpi-overhead">$0.00</div>
         <span class="kpi-note" id="kpi-overhead-note">Cuota prorrateada</span>
       </article>
-      <article class="kpi" style="--accent: var(--green)">
+      <article class="kpi" style="--accent: var(--teal)">
         <div class="kpi-label">Utilidad Neta Real</div>
         <div class="kpi-value" id="kpi-net">$0.00</div>
         <span class="kpi-note" id="kpi-margin">Margen neto: 0.0%</span>
       </article>
-      <article class="kpi" style="--accent: var(--blue-soft)">
+      <article class="kpi" style="--accent: var(--petroleo)">
         <div class="kpi-label">Capital en Calle</div>
         <div class="kpi-value" id="kpi-capital">$0.00</div>
         <span class="kpi-note" id="kpi-capital-note">CxC + inventario</span>
@@ -572,9 +577,9 @@ HTML_TEMPLATE = r"""<!doctype html>
     const DATA = JSON.parse(document.getElementById("dashboard-data").textContent);
     const UNIT_ORDER = ["constructora", "ferreteria", "aspersores"];
     const UNIT_COLORS = {
-      constructora: "#6488EA",
-      ferreteria: "#68D391",
-      aspersores: "#F6AD55"
+      constructora: "#2E5B66",
+      ferreteria: "#2A9D8F",
+      aspersores: "#E9C46A"
     };
     const ALL_MONTHS = DATA.months;
     const money = new Intl.NumberFormat("en-US", {
@@ -678,7 +683,7 @@ HTML_TEMPLATE = r"""<!doctype html>
       const marginBadge = document.getElementById("kpi-margin");
       marginBadge.textContent = `Margen neto: ${percent.format(margin)}%`;
       marginBadge.className = `kpi-note ${totals.netProfit < 0 ? "negative" : "positive"}`;
-      document.getElementById("kpi-net").style.color = totals.netProfit < 0 ? "#BE123C" : "#1E293B";
+      document.getElementById("kpi-net").style.color = totals.netProfit < 0 ? "#A23F28" : "#183B4E";
       renderExecutiveSummary(months, totals, margin);
     }
 
@@ -739,17 +744,17 @@ HTML_TEMPLATE = r"""<!doctype html>
         interaction: { mode: "index", intersect: false },
         layout: { padding: { top: 22 } },
         plugins: {
-          legend: { position: "bottom", labels: { usePointStyle: true, boxWidth: 8, padding: 16, color: "#475569" } },
+          legend: { position: "bottom", labels: { usePointStyle: true, boxWidth: 8, padding: 16, color: "#183B4E" } },
           tooltip: { callbacks: { label: item => `${item.dataset.label}: ${money.format(item.raw || 0)}` } },
           barValueLabels: { enabled: true }
         },
         scales: {
-          x: { grid: { display: false }, ticks: { color: "#64748B" } },
+          x: { grid: { display: false }, ticks: { color: "#627B86" } },
           y: {
             beginAtZero: true,
-            grid: { color: "#EEF2F7" },
+            grid: { color: "#E1E8EC" },
             ticks: {
-              color: "#64748B",
+              color: "#627B86",
               callback: value => currencyAxis ? `$${Number(value).toLocaleString("en-US")}` : value
             }
           }
@@ -764,7 +769,7 @@ HTML_TEMPLATE = r"""<!doctype html>
         if (!options?.enabled) return;
         const context = chart.ctx;
         context.save();
-        context.fillStyle = "#334155";
+        context.fillStyle = "#183B4E";
         context.font = '600 10px Inter, ui-sans-serif, system-ui, sans-serif';
         context.textBaseline = "middle";
         chart.data.datasets.forEach((dataset, datasetIndex) => {
@@ -806,9 +811,9 @@ HTML_TEMPLATE = r"""<!doctype html>
       const trendData = {
         labels,
         datasets: [
-          { type: "bar", label: "Ingresos", data: monthlySeries("revenue"), backgroundColor: "#A3BFFA", borderRadius: 5, order: 2 },
-          { type: "bar", label: "Utilidad operativa", data: operating, backgroundColor: "#9AE6B4", borderRadius: 5, order: 2 },
-          { type: "line", label: "Utilidad neta real", data: net, borderColor: "#6488EA", backgroundColor: "#6488EA", pointBackgroundColor: "#6488EA", pointRadius: 4, tension: .28, order: 1 }
+          { type: "bar", label: "Ingresos", data: monthlySeries("revenue"), backgroundColor: "#2E5B66", borderRadius: 5, order: 2 },
+          { type: "bar", label: "Utilidad operativa", data: operating, backgroundColor: "#E9C46A", borderRadius: 5, order: 2 },
+          { type: "line", label: "Utilidad neta real", data: net, borderColor: "#E76F51", backgroundColor: "#E76F51", pointBackgroundColor: "#E76F51", pointRadius: 4, tension: .28, order: 1 }
         ]
       };
       if (trendChart) trendChart.destroy();
@@ -833,7 +838,7 @@ HTML_TEMPLATE = r"""<!doctype html>
         options: {
           responsive: true, maintainAspectRatio: false, cutout: "64%",
           plugins: {
-            legend: { position: "bottom", labels: { usePointStyle: true, boxWidth: 8, padding: 14, color: "#475569" } },
+            legend: { position: "bottom", labels: { usePointStyle: true, boxWidth: 8, padding: 14, color: "#183B4E" } },
             tooltip: { callbacks: { label: item => {
               const total = item.dataset.data.reduce((sum, value) => sum + value, 0);
               const share = total ? (item.raw / total) * 100 : 0;
@@ -852,7 +857,7 @@ HTML_TEMPLATE = r"""<!doctype html>
           datasets: [{
             label: "Utilidad neta real",
             data: profitValues,
-            backgroundColor: profitValues.map(value => value >= 0 ? "#9AE6B4" : "#FEB2B2"),
+            backgroundColor: profitValues.map(value => value >= 0 ? "#2A9D8F" : "#E76F51"),
             borderRadius: 5,
             barThickness: 28
           }]
@@ -862,8 +867,8 @@ HTML_TEMPLATE = r"""<!doctype html>
           indexAxis: "y",
           plugins: { ...chartOptions().plugins, legend: { display: false }, barValueLabels: { enabled: true } },
           scales: {
-            x: { grid: { color: "#EEF2F7" }, ticks: { color: "#64748B", callback: value => `$${Number(value).toLocaleString("en-US")}` } },
-            y: { grid: { display: false }, ticks: { color: "#475569" } }
+            x: { grid: { color: "#E1E8EC" }, ticks: { color: "#627B86", callback: value => `$${Number(value).toLocaleString("en-US")}` } },
+            y: { grid: { display: false }, ticks: { color: "#183B4E" } }
           }
         },
         plugins: [barValueLabels]
@@ -939,10 +944,19 @@ HTML_TEMPLATE = r"""<!doctype html>
 def generate_report() -> None:
     data = process_workbook()
     OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
+    if not LOGO_FILE.is_file():
+        raise FileNotFoundError(f"No se encontró el logo: {LOGO_FILE}")
+    logo_data_uri = (
+        "data:image/png;base64,"
+        + base64.b64encode(LOGO_FILE.read_bytes()).decode("ascii")
+    )
     serialized_data = json.dumps(
         data, ensure_ascii=False, allow_nan=False, separators=(",", ":")
     ).replace("<", "\\u003c")
-    html = HTML_TEMPLATE.replace("__DASHBOARD_DATA__", serialized_data)
+    html = (
+        HTML_TEMPLATE.replace("__DASHBOARD_DATA__", serialized_data)
+        .replace("__LOGO_DATA_URI__", logo_data_uri)
+    )
     OUTPUT_FILE.write_text(html, encoding="utf-8")
     print(f"Dashboard generado: {OUTPUT_FILE}")
     print(f"Meses activos incluidos: {', '.join(month['name'] for month in data['months'])}")
