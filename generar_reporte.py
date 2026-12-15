@@ -338,7 +338,7 @@ HTML_TEMPLATE = r"""<!doctype html>
     .month-option { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 7px 11px; border: 1px solid var(--border); border-radius: 999px; background: #fff; color: #475569; cursor: pointer; font-size: 12px; font-weight: 650; }
     .month-option:has(input:checked) { color: #1E3A8A; background: #DCE7FF; border-color: #A3BFFA; }
     .month-option input { width: 14px; height: 14px; margin: 0; accent-color: var(--ink); }
-    .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
     .kpi { min-height: 138px; padding: 17px 18px; border-top: 3px solid var(--accent, var(--blue)); }
     .kpi-label { color: var(--muted); font-size: 12px; font-weight: 700; }
     .kpi-value { margin: 12px 0 7px; font-size: clamp(19px, 2vw, 26px); line-height: 1.1; font-weight: 780; letter-spacing: -.035em; overflow-wrap: anywhere; }
@@ -380,7 +380,7 @@ HTML_TEMPLATE = r"""<!doctype html>
       .topline { margin-bottom: 14px; }
       h1 { font-size: 22pt; }
       .subtitle { font-size: 10pt; }
-      .kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; margin-bottom: 12px; }
+      .kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; margin-bottom: 12px; }
       .kpi { min-height: 0; padding: 10px; border-radius: 8px; box-shadow: none; break-inside: avoid; }
       .kpi-label { font-size: 8pt; }
       .kpi-value { margin: 8px 0 4px; font-size: 12pt; }
@@ -476,6 +476,11 @@ HTML_TEMPLATE = r"""<!doctype html>
         <div class="kpi-label">Ingresos Totales</div>
         <div class="kpi-value" id="kpi-revenue">$0.00</div>
         <span class="kpi-note" id="kpi-revenue-note">Periodo seleccionado</span>
+      </article>
+      <article class="kpi" style="--accent: var(--coral-soft)">
+        <div class="kpi-label">Costos y Gastos</div>
+        <div class="kpi-value" id="kpi-costs">$0.00</div>
+        <span class="kpi-note">Ingresos − utilidad operativa</span>
       </article>
       <article class="kpi" style="--accent: var(--amber)">
         <div class="kpi-label">Utilidad Operativa</div>
@@ -658,6 +663,8 @@ HTML_TEMPLATE = r"""<!doctype html>
       const totals = aggregate(months, selectedUnit);
       const margin = totals.revenue ? (totals.netProfit / totals.revenue) * 100 : 0;
       document.getElementById("kpi-revenue").textContent = money.format(totals.revenue);
+      document.getElementById("kpi-costs").textContent =
+        money.format(totals.revenue - totals.operatingProfit);
       document.getElementById("kpi-operating").textContent = money.format(totals.operatingProfit);
       document.getElementById("kpi-overhead").textContent = money.format(totals.overhead);
       document.getElementById("kpi-net").textContent = money.format(totals.netProfit);
