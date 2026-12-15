@@ -176,6 +176,9 @@ def process_workbook() -> dict[str, Any]:
     hardware_inventory = values(
         hardware, "Valor Inventario Cierre ($)", "2_Ferreteria_FINA"
     )
+    hardware_receivables = values(
+        hardware, "Cuentas por cobrar", "2_Ferreteria_FINA"
+    )
 
     sprinkler_revenue = values(
         sprinklers, "Ventas Totales TREINTA ($)", "3_Aspersores_TREINTA"
@@ -228,7 +231,7 @@ def process_workbook() -> dict[str, Any]:
             "ferreteria": {
                 "revenue": revenue_hardware,
                 "operatingProfit": profit_hardware,
-                "receivables": 0.0,
+                "receivables": hardware_receivables[index],
                 "inventory": hardware_inventory[index],
             },
             "aspersores": {
@@ -317,9 +320,24 @@ HTML_TEMPLATE = r"""<!doctype html>
     .pills { display: flex; flex-wrap: wrap; gap: 8px; }
     .pill { min-height: 38px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 999px; background: #fff; color: #475569; cursor: pointer; font-size: 13px; font-weight: 650; transition: .15s ease; }
     .pill:hover { border-color: #94A3B8; }
-    .pill.active { color: #fff; background: var(--ink); border-color: var(--ink); }
+    .pill.active { color: #1E3A8A; background: #DCE7FF; border-color: #A3BFFA; }
     .reset { min-height: 40px; padding: 8px 13px; color: #475569; background: #fff; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; font-size: 13px; font-weight: 700; white-space: nowrap; }
     .reset:hover { background: #F1F5F9; }
+    .month-menu { position: relative; margin-top: 8px; }
+    .month-menu summary { display: flex; align-items: center; justify-content: space-between; min-height: 42px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: #fff; color: #475569; cursor: pointer; font-size: 12px; font-weight: 700; list-style: none; }
+    .month-menu summary::-webkit-details-marker { display: none; }
+    .month-menu summary::after { content: "▾"; font-size: 13px; }
+    .month-menu[open] summary::after { content: "▴"; }
+    .month-menu-content { position: absolute; z-index: 10; width: min(620px, calc(100vw - 64px)); margin-top: 6px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: #fff; box-shadow: var(--shadow); }
+    .month-filter-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+    .month-filter-header .filter-label { margin-bottom: 0; }
+    .month-actions { display: flex; gap: 6px; }
+    .month-all { padding: 5px 10px; border: 1px solid var(--border); border-radius: 8px; background: #fff; color: #475569; cursor: pointer; font-size: 12px; font-weight: 700; }
+    .month-all:hover { background: #F1F5F9; }
+    .month-options { display: flex; flex-wrap: wrap; gap: 8px; }
+    .month-option { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 7px 11px; border: 1px solid var(--border); border-radius: 999px; background: #fff; color: #475569; cursor: pointer; font-size: 12px; font-weight: 650; }
+    .month-option:has(input:checked) { color: #1E3A8A; background: #DCE7FF; border-color: #A3BFFA; }
+    .month-option input { width: 14px; height: 14px; margin: 0; accent-color: var(--ink); }
     .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
     .kpi { min-height: 138px; padding: 17px 18px; border-top: 3px solid var(--accent, var(--blue)); }
     .kpi-label { color: var(--muted); font-size: 12px; font-weight: 700; }
@@ -424,15 +442,20 @@ HTML_TEMPLATE = r"""<!doctype html>
 
     <section class="panel filters" aria-label="Filtros del dashboard">
       <div>
-        <label class="filter-label" for="period-filter">Periodo</label>
-        <select id="period-filter" aria-label="Filtrar por periodo">
-          <option value="all">Todos los meses cerrados (Acumulado)</option>
-          <option value="Q1">Q1 · Enero–Marzo</option>
-          <option value="Q2">Q2 · Abril–Junio</option>
-          <option value="Q3">Q3 · Julio–Septiembre</option>
-          <option value="Q4">Q4 · Octubre–Diciembre</option>
-          <optgroup label="Mes activo" id="active-month-options"></optgroup>
-        </select>
+        <span class="filter-label">Periodo</span>
+        <details class="month-menu" id="month-menu">
+          <summary id="month-menu-summary">Todos los meses cerrados</summary>
+          <div class="month-menu-content">
+            <div class="month-filter-header">
+              <span class="filter-label">Meses específicos</span>
+              <div class="month-actions">
+                <button type="button" class="month-all" id="select-all-months">Seleccionar todos</button>
+                <button type="button" class="month-all" id="clear-all-months">Desmarcar todos</button>
+              </div>
+            </div>
+            <div class="month-options" id="month-filters" role="group" aria-label="Seleccionar uno o varios meses"></div>
+          </div>
+        </details>
       </div>
       <div>
         <span class="filter-label">Unidad de negocio</span>
@@ -472,7 +495,7 @@ HTML_TEMPLATE = r"""<!doctype html>
       <article class="kpi" style="--accent: var(--blue-soft)">
         <div class="kpi-label">Capital en Calle</div>
         <div class="kpi-value" id="kpi-capital">$0.00</div>
-        <span class="kpi-note">CxC + inventario</span>
+        <span class="kpi-note" id="kpi-capital-note">CxC + inventario</span>
       </article>
     </section>
 
@@ -535,7 +558,7 @@ HTML_TEMPLATE = r"""<!doctype html>
           <tbody id="unit-table"></tbody>
         </table>
       </div>
-      <p class="footnote">Utilidad neta real = utilidad operativa − gasto de sede asignado. El capital en calle suma únicamente las cuentas por cobrar e inventarios informados en cada unidad.</p>
+      <p class="footnote">Utilidad neta real = utilidad operativa − gasto de sede asignado. Al filtrar un mes, el capital en calle muestra el valor exacto de cuentas por cobrar e inventario; para varios meses se usa el promedio de los meses con cifras por unidad y “Todas las unidades” suma los capitales de cada unidad.</p>
     </section>
   </main>
   <script id="dashboard-data" type="application/json">__DASHBOARD_DATA__</script>
@@ -554,28 +577,49 @@ HTML_TEMPLATE = r"""<!doctype html>
     });
     const percent = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 1 });
     let selectedUnit = "all";
+    let selectedPeriod = "all";
     let trendChart;
     let shareChart;
     let profitChart;
     document.getElementById("generated-at").textContent = DATA.generatedAt;
-    const activeMonthOptions = document.getElementById("active-month-options");
+    const monthFilters = document.getElementById("month-filters");
+    const monthMenuSummary = document.getElementById("month-menu-summary");
+    const monthMenu = document.getElementById("month-menu");
+    function updateMonthMenuSummary() {
+      const count = monthFilters.querySelectorAll("input:checked").length;
+      if (selectedPeriod === "custom") {
+        monthMenuSummary.textContent = `${count} mes${count === 1 ? "" : "es"} seleccionado${count === 1 ? "" : "s"}`;
+        return;
+      }
+      monthMenuSummary.textContent = "Todos los meses";
+    }
     ALL_MONTHS.forEach(month => {
-      const option = document.createElement("option");
-      option.value = month.period;
-      option.textContent = month.name;
-      activeMonthOptions.appendChild(option);
+      const label = document.createElement("label");
+      label.className = "month-option";
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.value = month.period;
+      checkbox.checked = true;
+      checkbox.setAttribute("aria-label", month.name);
+      label.append(checkbox, document.createTextNode(month.name));
+      monthFilters.appendChild(label);
     });
+    updateMonthMenuSummary();
 
     function selectedMonths() {
-      const period = document.getElementById("period-filter").value;
-      if (period === "all") return ALL_MONTHS;
-      if (period.startsWith("Q")) return ALL_MONTHS.filter(month => month.quarter === period);
-      return ALL_MONTHS.filter(month => month.period === period);
+      if (selectedPeriod === "custom") {
+        const selectedPeriods = new Set(
+          Array.from(monthFilters.querySelectorAll("input:checked"), input => input.value)
+        );
+        return ALL_MONTHS.filter(month => selectedPeriods.has(month.period));
+      }
+      if (selectedPeriod === "all") return ALL_MONTHS;
+      return ALL_MONTHS;
     }
 
     function aggregate(months, unitKey) {
       const keys = unitKey === "all" ? UNIT_ORDER : [unitKey];
-      return keys.reduce((total, key) => {
+      const totals = keys.reduce((total, key) => {
         const unit = monthUnitTotals(months, key);
         total.revenue += unit.revenue;
         total.operatingProfit += unit.operatingProfit;
@@ -584,19 +628,30 @@ HTML_TEMPLATE = r"""<!doctype html>
         total.capital += unit.capital;
         return total;
       }, { revenue: 0, operatingProfit: 0, overhead: 0, netProfit: 0, capital: 0 });
+      return totals;
     }
 
     function monthUnitTotals(months, unitKey) {
-      return months.reduce((total, month) => {
+      const totals = months.reduce((total, month) => {
         const unit = month.units[unitKey];
         const overhead = month.headquartersExpense * DATA.allocation[unitKey];
         total.revenue += unit.revenue;
         total.operatingProfit += unit.operatingProfit;
         total.overhead += overhead;
         total.netProfit += unit.operatingProfit - overhead;
-        total.capital += unit.receivables + unit.inventory;
+        const capital = unit.receivables + unit.inventory;
+        if (capital !== 0) {
+          total.capital += capital;
+          total.capitalMonths += 1;
+        }
         return total;
-      }, { revenue: 0, operatingProfit: 0, overhead: 0, netProfit: 0, capital: 0 });
+      }, { revenue: 0, operatingProfit: 0, overhead: 0, netProfit: 0, capital: 0, capitalMonths: 0 });
+      totals.capital = months.length === 1
+        ? totals.capital
+        : totals.capitalMonths
+          ? totals.capital / totals.capitalMonths
+          : 0;
+      return totals;
     }
 
     function renderKpis(months) {
@@ -607,6 +662,12 @@ HTML_TEMPLATE = r"""<!doctype html>
       document.getElementById("kpi-overhead").textContent = money.format(totals.overhead);
       document.getElementById("kpi-net").textContent = money.format(totals.netProfit);
       document.getElementById("kpi-capital").textContent = money.format(totals.capital);
+      document.getElementById("kpi-capital-note").textContent =
+        months.length === 1
+          ? "Valor exacto del mes"
+          : selectedUnit === "all"
+            ? "Suma de unidades"
+            : "Promedio mensual";
       const marginBadge = document.getElementById("kpi-margin");
       marginBadge.textContent = `Margen neto: ${percent.format(margin)}%`;
       marginBadge.className = `kpi-note ${totals.netProfit < 0 ? "negative" : "positive"}`;
@@ -615,7 +676,7 @@ HTML_TEMPLATE = r"""<!doctype html>
     }
 
     function renderExecutiveSummary(months, totals, margin) {
-      const period = document.getElementById("period-filter").selectedOptions[0].textContent;
+      const period = monthMenuSummary.textContent;
       const scope = selectedUnit === "all" ? "el conjunto de unidades" : DATA.units[selectedUnit];
       const monthNames = months.map(month => month.name).join(", ");
       document.getElementById("summary-context").textContent =
@@ -669,9 +730,11 @@ HTML_TEMPLATE = r"""<!doctype html>
         responsive: true,
         maintainAspectRatio: false,
         interaction: { mode: "index", intersect: false },
+        layout: { padding: { top: 22 } },
         plugins: {
           legend: { position: "bottom", labels: { usePointStyle: true, boxWidth: 8, padding: 16, color: "#475569" } },
-          tooltip: { callbacks: { label: item => `${item.dataset.label}: ${money.format(item.raw || 0)}` } }
+          tooltip: { callbacks: { label: item => `${item.dataset.label}: ${money.format(item.raw || 0)}` } },
+          barValueLabels: { enabled: true }
         },
         scales: {
           x: { grid: { display: false }, ticks: { color: "#64748B" } },
@@ -686,6 +749,37 @@ HTML_TEMPLATE = r"""<!doctype html>
         }
       };
     }
+
+    const barValueLabels = {
+      id: "barValueLabels",
+      afterDatasetsDraw(chart) {
+        const options = chart.options.plugins?.barValueLabels;
+        if (!options?.enabled) return;
+        const context = chart.ctx;
+        context.save();
+        context.fillStyle = "#334155";
+        context.font = '600 10px Inter, ui-sans-serif, system-ui, sans-serif';
+        context.textBaseline = "middle";
+        chart.data.datasets.forEach((dataset, datasetIndex) => {
+          if (dataset.type && dataset.type !== "bar") return;
+          const meta = chart.getDatasetMeta(datasetIndex);
+          meta.data.forEach((element, dataIndex) => {
+            const value = dataset.data[dataIndex];
+            if (value === null || value === undefined) return;
+            const label = money.format(value);
+            if (chart.options.indexAxis === "y") {
+              const isNegative = value < 0;
+              context.textAlign = isNegative ? "right" : "left";
+              context.fillText(label, element.x + (isNegative ? -6 : 6), element.y);
+            } else {
+              context.textAlign = "center";
+              context.fillText(label, element.x, element.y + (value < 0 ? 14 : -10));
+            }
+          });
+        });
+        context.restore();
+      }
+    };
 
     function renderCharts(months) {
       if (typeof Chart === "undefined") {
@@ -712,7 +806,7 @@ HTML_TEMPLATE = r"""<!doctype html>
       };
       if (trendChart) trendChart.destroy();
       trendChart = new Chart(document.getElementById("trend-chart"), {
-        type: "bar", data: trendData, options: chartOptions()
+        type: "bar", data: trendData, options: chartOptions(), plugins: [barValueLabels]
       });
 
       const unitTotals = UNIT_ORDER.map(key => monthUnitTotals(months, key));
@@ -759,12 +853,13 @@ HTML_TEMPLATE = r"""<!doctype html>
         options: {
           ...chartOptions(),
           indexAxis: "y",
-          plugins: { ...chartOptions().plugins, legend: { display: false } },
+          plugins: { ...chartOptions().plugins, legend: { display: false }, barValueLabels: { enabled: true } },
           scales: {
             x: { grid: { color: "#EEF2F7" }, ticks: { color: "#64748B", callback: value => `$${Number(value).toLocaleString("en-US")}` } },
             y: { grid: { display: false }, ticks: { color: "#475569" } }
           }
-        }
+        },
+        plugins: [barValueLabels]
       });
     }
 
@@ -775,7 +870,28 @@ HTML_TEMPLATE = r"""<!doctype html>
       renderCharts(months);
     }
 
-    document.getElementById("period-filter").addEventListener("change", render);
+    monthFilters.addEventListener("change", () => {
+      selectedPeriod = "custom";
+      updateMonthMenuSummary();
+      render();
+    });
+    document.getElementById("select-all-months").addEventListener("click", () => {
+      monthFilters.querySelectorAll("input").forEach(input => {
+        input.checked = true;
+      });
+      selectedPeriod = "all";
+      updateMonthMenuSummary();
+      monthMenu.open = false;
+      render();
+    });
+    document.getElementById("clear-all-months").addEventListener("click", () => {
+      monthFilters.querySelectorAll("input").forEach(input => {
+        input.checked = false;
+      });
+      selectedPeriod = "custom";
+      updateMonthMenuSummary();
+      render();
+    });
     document.getElementById("print-report").addEventListener("click", () => window.print());
     document.getElementById("unit-filters").addEventListener("click", event => {
       const button = event.target.closest("button[data-unit]");
@@ -789,7 +905,12 @@ HTML_TEMPLATE = r"""<!doctype html>
       render();
     });
     document.getElementById("reset-filters").addEventListener("click", () => {
-      document.getElementById("period-filter").value = "all";
+      selectedPeriod = "all";
+      monthFilters.querySelectorAll("input").forEach(input => {
+        input.checked = true;
+      });
+      updateMonthMenuSummary();
+      monthMenu.open = false;
       selectedUnit = "all";
       document.querySelectorAll(".pill").forEach(pill => {
         const active = pill.dataset.unit === "all";
